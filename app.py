@@ -20,12 +20,59 @@ MQTT_PASS = "tBbVI94M5gQ2Ihv7"
 mqtt_client = mqtt.Client()
 mqtt_client.username_pw_set(MQTT_USER, MQTT_PASS)
 
+# ========================================================
+# 1. LOGIC MQTT: THU THẬP SENSOR TỰ ĐỘNG (THAY THẾ mqtt_to_db.py)
+# ========================================================
+def on_connect(client, userdata, flags, rc):
+    print("[+] Đã kết nối MQTT Broker. Đang lắng nghe dữ liệu Sensor...")
+    # Lắng nghe tất cả các phòng. VD: hotel/floor1/room101/sensors
+    client.subscribe("hotel/+/+/sensors") 
+
+def on_message(client, userdata, msg):
+    try:
+        # Tách topic để lấy số phòng. VD: "hotel/floor1/room101/sensors" -> lấy "room101"
+        topic_parts = msg.topic.split('/')
+        if len(topic_parts) >= 3:
+            room_str = topic_parts[2]
+            room_number = room_str.replace('room', '')
+            
+            # Đọc dữ liệu JSON từ Simulator gửi lên
+            payload = json.loads(msg.payload.decode('utf-8'))
+            
+            # Lưu trực tiếp vào Database
+            conn = sqlite3.connect(DB_PATH)
+            c = conn.cursor()
+            c.execute('''
+                INSERT INTO SensorReadings (RoomNumber, Temperature, Humidity, Motion, Smoke) 
+                VALUES (?, ?, ?, ?, ?)
+            ''', (
+                room_number, 
+                payload.get('temperature', 0), 
+                payload.get('humidity', 0), 
+                payload.get('motion', 0), 
+                payload.get('smoke', 0)
+            ))
+            conn.commit()
+            conn.close()
+    except Exception as e:
+        # Bỏ qua nếu có tin nhắn rác không đúng chuẩn JSON để server không bị sập
+        pass 
+
+# Gắn sự kiện MQTT
+mqtt_client.on_connect = on_connect
+mqtt_client.on_message = on_message
+
 def connect_mqtt():
     try:
         mqtt_client.connect(MQTT_BROKER, MQTT_PORT, 60)
-        mqtt_client.loop_start()
-    except Exception as e: print(f"[-] Lỗi kết nối MQTT: {e}")
+        # Chạy vòng lặp MQTT ngầm (Non-blocking) để không làm treo Flask
+        mqtt_client.loop_start() 
+    except Exception as e: 
+        print(f"[-] Lỗi kết nối MQTT: {e}")
 
+# ========================================================
+# 2. KHỞI TẠO DATABASE
+# ========================================================
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -33,19 +80,17 @@ def init_db():
     c.execute('''CREATE TABLE IF NOT EXISTS RoomConfigs (room_number TEXT PRIMARY KEY, price INTEGER, reservation_status TEXT, room_status TEXT, return_status TEXT, fo_status TEXT, room_class TEXT, room_capacity TEXT, bed_type TEXT, amenities TEXT, main_image TEXT)''')
     c.execute('''CREATE TABLE IF NOT EXISTS Bookings (order_id TEXT PRIMARY KEY, guest_name TEXT, id_passport TEXT, email TEXT, phone TEXT, room_type TEXT, room_number TEXT, check_in TEXT, check_out TEXT, guests TEXT, status TEXT, total REAL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)''')
     c.execute('''CREATE TABLE IF NOT EXISTS BookingServices (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id TEXT, service_name TEXT, price REAL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)''')
-    
-    # BẢNG TÀI KHOẢN (MỚI THÊM)
     c.execute('''CREATE TABLE IF NOT EXISTS Users (username TEXT PRIMARY KEY, password TEXT, full_name TEXT)''')
-    # Thêm sẵn tài khoản Admin mặc định nếu chưa có
     c.execute("INSERT OR IGNORE INTO Users (username, password, full_name) VALUES ('admin', '123456', 'Admin System')")
-    
     conn.commit()
     conn.close()
 
 init_db()
 connect_mqtt()
 
-# ==================== API AUTH (LOGIN / REGISTER) ====================
+# ========================================================
+# 3. API AUTH (LOGIN / REGISTER)
+# ========================================================
 @app.route('/api/login', methods=['POST'])
 def login():
     data = request.json
@@ -71,7 +116,9 @@ def register():
         conn.close()
         return jsonify({"status": "error", "message": "Tên đăng nhập này đã tồn tại!"})
 
-# ==================== API CŨ GIỮ NGUYÊN ====================
+# ========================================================
+# 4. API FLASK CŨ GIỮ NGUYÊN (SENSORS, ROOMS, BOOKINGS...)
+# ========================================================
 @app.route('/api/sensors/latest', methods=['GET'])
 def get_latest_sensors():
     try:

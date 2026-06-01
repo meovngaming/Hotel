@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import axios from 'axios'
 import { 
-  LayoutDashboard, CalendarCheck, Bed, MessageSquare, PaintBucket, Archive, CalendarDays, DollarSign, Star, ConciergeBell, Search, Bell, Thermometer, Droplets, ShieldAlert, Power, Unlock, MapPin, Users, Wind, Cpu, Wifi, Tv, X, Plus, Check, ArrowLeft, Save, ChevronDown, ChevronUp, MoreVertical, Printer, Calendar as CalendarIcon, User, CreditCard, ChevronLeft, Coffee, Activity, ShoppingBag, LogIn, LogOut, Eye, Edit, Sparkles, Briefcase, Lock, Sun, Waves, Box, FileText, Download, CornerUpLeft, MoreHorizontal
+  LayoutDashboard, CalendarCheck, Bed, MessageSquare, PaintBucket, Archive, CalendarDays, DollarSign, Star, ConciergeBell, Search, Bell, Thermometer, Droplets, ShieldAlert, Power, Unlock, MapPin, Users, Wind, Cpu, Wifi, Tv, X, Plus, Check, ArrowLeft, Save, ChevronDown, ChevronUp, MoreVertical, Printer, Calendar as CalendarIcon, User, CreditCard, ChevronLeft, Coffee, Activity, ShoppingBag, LogIn, LogOut, Eye, Edit, Sparkles, Briefcase, Lock, Sun, Waves, Box, FileText, Download, CornerUpLeft, MoreHorizontal,
+  Settings as SettingsIcon, Moon, Globe, Shield
 } from 'lucide-react'
 
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, ArcElement, Filler } from 'chart.js'
-import { Doughnut, Bar } from 'react-chartjs-2'
+import { Doughnut, Bar, Line } from 'react-chartjs-2'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, ArcElement, Filler)
 
@@ -179,30 +180,27 @@ const getStatusStyle = (status) => {
 const ALL_AMENITIES = ['Shower', 'Safe Box', 'Luggage', 'Concierge', 'Morning Sunlight', 'Sea View', 'Refrigerator', 'Air Conditioner', 'TV Cable', 'Internet']
 
 // ==========================================
-// 1. MODULE: DASHBOARD (ĐỒNG BỘ ĐỒ THỊ THẬT)
+// 1. MODULE: DASHBOARD (ĐÃ MỞ RỘNG IOT & THỐNG KÊ THEO DESIGN MỚI)
 // ==========================================
 const DashboardView = ({ onNewBooking, roomsData, bookingsData, customConfigs }) => {
   const totalBookingsCount = bookingsData.length
-  const inHouseCount = bookingsData.filter(b => getDynamicStatus(b) === 'In house').length
+  const inHouseCount = bookingsData.filter(b => b.status === 'In house').length
   const departedCount = bookingsData.filter(b => b.status === 'Departed').length
   const reservedRoomsCount = Object.values(customConfigs).filter(c => c.reservationStatus === 'Reserved').length
   const availableRoomsCount = Math.max(0, 200 - reservedRoomsCount)
 
-  const validRooms = roomsData.filter(r => r.Temperature > 0  )
+  const validRooms = roomsData.filter(r => r.Temperature > 0)
   const avgTemperature = validRooms.length ? validRooms.reduce((acc, curr) => acc + curr.Temperature, 0) / validRooms.length : 0
   const avgHumidity = validRooms.length ? validRooms.reduce((acc, curr) => acc + curr.Humidity, 0) / validRooms.length : 0
-  const activeSmokeAlerts = roomsData.filter(r => r.Smoke > 100).length
+  const activeSmokeAlerts = roomsData.filter(r => r.Smoke > 100)
 
-  // THUẬT TOÁN TỰ ĐỘNG PHÂN TÍCH THỨ TRONG TUẦN TỪ DATABASE ĐỂ VẼ BIỂU ĐỒ THẬT
+  // Data cho Biểu đồ Đặt phòng (Bar Chart)
   const chartDays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
-  const newBookingStats = [12, 18, 15, 22, 0, 0, 0] // Mặc định trong tuần
+  const newBookingStats = [12, 18, 15, 22, 0, 0, 0] 
   const checkInStats = [8, 14, 10, 15, 0, 0, 0]
   const checkOutStats = [5, 8, 7, 11, 0, 0, 0]
-
-  // Lấy ngày hiện tại để đẩy số liệu thật vào cột thứ tương ứng
-  const currentDayOfWeek = new Date().getDay() // 0: CN, 1: Thứ 2...
+  const currentDayOfWeek = new Date().getDay()
   const targetIndex = currentDayOfWeek === 0 ? 6 : currentDayOfWeek - 1
-
   newBookingStats[targetIndex] = totalBookingsCount
   checkInStats[targetIndex] = inHouseCount
   checkOutStats[targetIndex] = departedCount
@@ -215,15 +213,36 @@ const DashboardView = ({ onNewBooking, roomsData, bookingsData, customConfigs })
       { label: 'Check Out', data: checkOutStats, backgroundColor: '#f472b6', borderRadius: 4, barPercentage: 0.6 }
     ]
   }
+
+  // Data MỚI cho Biểu đồ IOT (Line/Area Chart mô phỏng Hình 3)
+  const iotTrendData = {
+    labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', 'Hiện tại'],
+    datasets: [
+      {
+        label: 'Nhiệt độ (°C)',
+        data: [22, 21.5, 23, 26, 25.5, 24, avgTemperature || 23.3],
+        borderColor: '#f97316', backgroundColor: 'rgba(249, 115, 22, 0.15)',
+        fill: true, tension: 0.4, borderWidth: 2, pointRadius: 3
+      },
+      {
+        label: 'Độ ẩm (%)',
+        data: [60, 62, 58, 50, 52, 55, avgHumidity || 59.3],
+        borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.15)',
+        fill: true, tension: 0.4, borderWidth: 2, pointRadius: 3
+      }
+    ]
+  }
+
   const calendarDays = [25, 26, 27, 28, 29, 30, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 1, 2, 3, 4, 5]
 
   return (
     <div className="animate-fade-in space-y-6 pb-10 custom-scrollbar h-[85vh] overflow-y-auto pr-2">
       <div className="flex justify-between items-center mb-2">
-        <div><p className="text-xs text-gray-500 font-medium">Home</p><h2 className="text-2xl font-bold text-gray-800">Dai Hotel Dashboard</h2></div>
-        <button onClick={onNewBooking} className={`${themeColor} px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 hover:brightness-95 transition shadow-sm`}><Plus size={18}/> Create new booking</button>
+        <div><p className="text-xs text-gray-500 font-medium">Home</p><h2 className="text-2xl font-bold text-gray-800">Dai Hotel Command Center</h2></div>
+        <button onClick={onNewBooking} className="bg-[#eaff96] px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 hover:brightness-95 transition shadow-sm"><Plus size={18}/> Create new booking</button>
       </div>
 
+      {/* TỔNG QUAN KHÁCH SẠN */}
       <div className="grid grid-cols-4 gap-6">
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4 hover:shadow-md transition">
           <div className="w-12 h-12 rounded-xl bg-gray-50 flex items-center justify-center text-gray-600"><CalendarIcon size={24}/></div>
@@ -245,43 +264,97 @@ const DashboardView = ({ onNewBooking, roomsData, bookingsData, customConfigs })
 
       <div className="grid grid-cols-12 gap-6">
         <div className="col-span-5 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col">
-          <div className="flex justify-between items-center mb-6"><h3 className="text-lg font-bold text-gray-800">Recent Booking Schedule</h3><div className="flex items-center gap-2 text-sm font-bold text-gray-600"><ChevronLeft size={16} className="cursor-pointer"/> Oct 2026 <ChevronRight size={16} className="cursor-pointer"/></div></div>
-          <div className="mb-6 border-b border-gray-100 pb-6">
-            <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-gray-400 mb-4"><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span><span>SUN</span></div>
-            <div className="grid grid-cols-7 gap-y-4 gap-x-2 text-center text-sm font-medium text-gray-800">
-              {calendarDays.map((day, idx) => {
-                const isSelected = day === 3 && idx > 6 && idx < 15;
-                const isFaded = idx < 6 || idx > 36;
-                return (
-                  <div key={idx} className="relative flex justify-center items-center"><span className={`w-8 h-8 flex items-center justify-center rounded-lg cursor-pointer transition-colors ${isSelected ? 'bg-green-500 text-white font-bold shadow-md' : 'hover:bg-gray-100'} ${isFaded ? 'text-gray-300' : ''}`}>{day}</span>{isSelected && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-yellow-400 rounded-full border-2 border-white"></span>}</div>
-                )
-              })}
+          <div className="flex justify-between items-center mb-6"><h3 className="text-lg font-bold text-gray-800">Reservation Stats</h3><MoreVertical size={18} className="text-gray-400 cursor-pointer"/></div>
+          <div className="h-56 mb-4"><Bar data={barData} options={{ responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100, ticks: { stepSize: 20 }, grid: { color: '#f3f4f6' } }, x: { grid: { display: false } } }, plugins: { legend: { display: false } } }} /></div>
+          <div className="flex justify-center gap-6 text-xs font-bold text-gray-600"><div className="flex items-center gap-2"><span className="w-3 h-3 rounded-sm bg-[#fde047]"></span>New Booking</div><div className="flex items-center gap-2"><span className="w-3 h-3 rounded-sm bg-[#38bdf8]"></span>Check In</div><div className="flex items-center gap-2"><span className="w-3 h-3 rounded-sm bg-[#f472b6]"></span>Check Out</div></div>
+        </div>
+        
+        {/* ========================================================= */}
+        {/* KHU VỰC IOT MỞ RỘNG (DỰA THEO HÌNH 2 & 3) */}
+        {/* ========================================================= */}
+        <div className="col-span-7 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col">
+          <div className="flex justify-between items-center mb-6 border-b border-gray-100 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-indigo-50 rounded-lg text-indigo-600"><Cpu size={20} className="animate-pulse"/></div>
+              <div><h3 className="text-lg font-black text-gray-800 tracking-wide">Smart IoT Building Metrics</h3><p className="text-xs text-gray-500 font-medium">Real-time synchronization</p></div>
+            </div>
+            <button className="flex items-center gap-2 text-xs font-bold border border-gray-200 px-3 py-1.5 rounded-lg text-gray-600 hover:bg-gray-50"><Download size={14}/> Export Data</button>
+          </div>
+
+          {/* 4 Chỉ số Card (Lấy cảm hứng từ Hình 2 & 3) */}
+          <div className="grid grid-cols-4 gap-4 mb-6">
+            <div className="bg-gradient-to-br from-orange-50 to-white border border-orange-100 p-4 rounded-xl">
+              <div className="flex justify-between items-start mb-2"><div className="p-1.5 bg-orange-100 text-orange-600 rounded-md"><Thermometer size={16}/></div><span className="text-[10px] font-bold text-orange-500 bg-white px-2 py-0.5 rounded-full border border-orange-100 shadow-sm">AVG</span></div>
+              <h4 className="text-2xl font-black text-gray-800">{avgTemperature.toFixed(1)}<span className="text-sm text-gray-500 font-medium">°C</span></h4>
+              <p className="text-[10px] font-bold text-gray-400 mt-1 uppercase tracking-wider">Temperature</p>
+            </div>
+            
+            <div className="bg-gradient-to-br from-blue-50 to-white border border-blue-100 p-4 rounded-xl">
+              <div className="flex justify-between items-start mb-2"><div className="p-1.5 bg-blue-100 text-blue-600 rounded-md"><Droplets size={16}/></div><span className="text-[10px] font-bold text-blue-500 bg-white px-2 py-0.5 rounded-full border border-blue-100 shadow-sm">AVG</span></div>
+              <h4 className="text-2xl font-black text-gray-800">{avgHumidity.toFixed(1)}<span className="text-sm text-gray-500 font-medium">%</span></h4>
+              <p className="text-[10px] font-bold text-gray-400 mt-1 uppercase tracking-wider">Humidity</p>
+            </div>
+
+            <div className="bg-gradient-to-br from-green-50 to-white border border-green-100 p-4 rounded-xl">
+              <div className="flex justify-between items-start mb-2"><div className="p-1.5 bg-green-100 text-green-600 rounded-md"><Wind size={16}/></div><span className="text-[10px] font-bold text-green-500 bg-white px-2 py-0.5 rounded-full border border-green-100 shadow-sm">GOOD</span></div>
+              <h4 className="text-2xl font-black text-gray-800">42<span className="text-sm text-gray-500 font-medium"> AQI</span></h4>
+              <p className="text-[10px] font-bold text-gray-400 mt-1 uppercase tracking-wider">Air Quality</p>
+            </div>
+
+            <div className="bg-gradient-to-br from-purple-50 to-white border border-purple-100 p-4 rounded-xl">
+              <div className="flex justify-between items-start mb-2"><div className="p-1.5 bg-purple-100 text-purple-600 rounded-md"><Power size={16}/></div><span className="text-[10px] font-bold text-purple-500 bg-white px-2 py-0.5 rounded-full border border-purple-100 shadow-sm">LIVE</span></div>
+              <h4 className="text-2xl font-black text-gray-800">278<span className="text-sm text-gray-500 font-medium"> kWh</span></h4>
+              <p className="text-[10px] font-bold text-gray-400 mt-1 uppercase tracking-wider">Energy Usage</p>
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto custom-scrollbar max-h-48">
-            <table className="w-full text-xs text-left">
-              <thead className="text-gray-400 font-bold border-b border-gray-100"><tr><th className="pb-3">Name</th><th className="pb-3">Room</th><th className="pb-3">No.</th><th className="pb-3">Status</th></tr></thead>
-              <tbody className="divide-y divide-gray-50 text-gray-700 font-medium">
-                {bookingsData.slice(0, 5).map((b, idx) => ( <tr key={idx}><td className="py-3 font-bold">{b.guest_name}</td><td className="py-3 text-gray-500">{b.room_type}</td><td className="py-3 text-indigo-600 font-bold">#{b.room_number}</td><td className="py-3"><span className={`px-2 py-0.5 rounded text-[10px] font-bold ${getStatusStyle(b.status)}`}>{b.status}</span></td></tr> ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div className="col-span-7 flex flex-col gap-6">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex-1">
-            <div className="flex justify-between items-center mb-6"><h3 className="text-lg font-bold text-gray-800">Reservation Stats</h3><MoreVertical size={18} className="text-gray-400 cursor-pointer"/></div>
-            <div className="h-56 mb-4"><Bar data={barData} options={{ responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100, ticks: { stepSize: 20 }, grid: { color: '#f3f4f6' } }, x: { grid: { display: false } } }, plugins: { legend: { display: false } } }} /></div>
-            <div className="flex justify-center gap-6 text-xs font-bold text-gray-600"><div className="flex items-center gap-2"><span className="w-3 h-3 rounded-sm bg-[#fde047]"></span>New Booking</div><div className="flex items-center gap-2"><span className="w-3 h-3 rounded-sm bg-[#38bdf8]"></span>Check In</div><div className="flex items-center gap-2"><span className="w-3 h-3 rounded-sm bg-[#f472b6]"></span>Check Out</div></div>
-          </div>
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 h-64 flex flex-col justify-between">
-            <div className="flex justify-between items-center border-b border-gray-100 pb-3"><div className="flex items-center gap-2"><Cpu className="text-indigo-500 animate-pulse" size={20}/><h3 className="text-base font-bold text-gray-800">Smart IoT Climate & Safety Summary</h3></div><span className="text-[10px] bg-green-100 text-green-700 font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse">Live Synchronization</span></div>
-            <div className="grid grid-cols-2 gap-4 my-auto">
-              <div className="bg-gray-50 border border-gray-100 p-4 rounded-xl flex items-center justify-between"><div className="flex items-center gap-3"><div className="w-10 h-10 rounded-lg bg-orange-50 text-orange-500 flex items-center justify-center"><Thermometer size={20}/></div><div><p className="text-xs font-bold text-gray-400 uppercase">Avg Temperature</p><h4 className="text-xl font-black text-gray-800">{avgTemperature.toFixed(1)}°C</h4></div></div></div>
-              <div className="bg-gray-50 border border-gray-100 p-4 rounded-xl flex items-center justify-between"><div className="flex items-center gap-3"><div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center"><Droplets size={20}/></div><div><p className="text-xs font-bold text-gray-400 uppercase">Avg Humidity</p><h4 className="text-xl font-black text-gray-800">{avgHumidity.toFixed(1)}%</h4></div></div></div>
+
+          {/* Chia Đôi: Biểu đồ Trend và Cảnh báo */}
+          <div className="grid grid-cols-2 gap-6 flex-1">
+            {/* Biểu đồ Trend (Giống Hình 3) */}
+            <div className="flex flex-col">
+              <h4 className="text-sm font-bold text-gray-800 mb-4">Climate Trends (24h)</h4>
+              <div className="flex-1 min-h-[150px]">
+                <Line 
+                  data={iotTrendData} 
+                  options={{ 
+                    responsive: true, maintainAspectRatio: false, 
+                    plugins: { legend: { display: false } },
+                    scales: { x: { grid: { display: false }, ticks: { font: { size: 10 } } }, y: { border: { display: false }, ticks: { font: { size: 10 } } } }
+                  }} 
+                />
+              </div>
             </div>
-            <div className={`p-3 rounded-xl border flex items-center justify-between transition-colors duration-300 ${activeSmokeAlerts > 0 ? 'bg-red-50 border-red-200 text-red-700 animate-pulse' : 'bg-green-50 border-green-200 text-green-700'}`}><div className="flex items-center gap-2 text-sm font-bold"><ShieldAlert size={18}/>{activeSmokeAlerts > 0 ? <span>CRITICAL ALERT: {activeSmokeAlerts} Room(s) Detecting Smoke Danger!</span> : <span>Fire Safety Status: All 200 Rooms Safe</span>}</div><span className="text-xs font-bold">{activeSmokeAlerts} Active Node(s)</span></div>
+
+            {/* Bảng Cảnh báo Mức độ cao (Giống Alerts Raised Hình 3) */}
+            <div className="flex flex-col">
+              <div className="flex justify-between items-center mb-4">
+                <h4 className="text-sm font-bold text-gray-800">Alerts Raised</h4>
+                <span className="text-[10px] bg-red-100 text-red-600 font-bold px-2 py-0.5 rounded-full flex items-center gap-1"><ShieldAlert size={12}/> {activeSmokeAlerts.length} Active</span>
+              </div>
+              <div className="bg-red-50/50 rounded-xl border border-red-100 overflow-hidden flex-1 flex flex-col">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-red-100/50 text-red-800 font-bold">
+                    <tr><th className="p-2 pl-4">Room</th><th className="p-2">Type</th><th className="p-2 text-right pr-4">Time</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-red-100/50 font-medium text-gray-700">
+                    {activeSmokeAlerts.length === 0 ? (
+                      <tr><td colSpan="3" className="p-4 text-center text-gray-500 italic"><div className="flex flex-col items-center gap-2"><Check size={24} className="text-green-400"/> All 200 Rooms Safe</div></td></tr>
+                    ) : (
+                      activeSmokeAlerts.map((alert, idx) => (
+                        <tr key={idx} className="hover:bg-white transition-colors">
+                          <td className="p-2 pl-4 font-bold text-red-600">#{alert.RoomNumber.replace('room','')}</td>
+                          <td className="p-2">Smoke Detect</td>
+                          <td className="p-2 text-right pr-4 text-gray-400">Just now</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
+
       </div>
     </div>
   )
@@ -558,9 +631,9 @@ const RoomsMergedIoTView = ({ rooms, bookings, sendCommand, customConfigs, updat
 }
 
 // ==========================================
-// 3.1 GIAO DIỆN DANH SÁCH BOOKING (ĐÃ KÍCH HOẠT XUẤT EXCEL & PDF THẬT)
+// 3.1 GIAO DIỆN DANH SÁCH BOOKING (ĐÃ ĐỒNG BỘ STYLE VỚI TIMELINE)
 // ==========================================
-const ReservationListView = ({ bookings, onNew, onSelect }) => {
+const ReservationListView = ({ bookings, onNew, onSelect, currentView, onViewChange }) => {
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' })
   const [bookingSearch, setBookingSearch] = useState('')
 
@@ -573,7 +646,6 @@ const ReservationListView = ({ bookings, onNew, onSelect }) => {
     return 0
   })
 
-  // Bộ lọc tìm kiếm thời gian thực
   const filteredBookings = sortedBookings.filter(b => 
     b.guest_name.toLowerCase().includes(bookingSearch.toLowerCase()) ||
     b.room_number.includes(bookingSearch) ||
@@ -583,27 +655,12 @@ const ReservationListView = ({ bookings, onNew, onSelect }) => {
   const requestSort = (key) => setSortConfig({ key, direction: (sortConfig.key === key && sortConfig.direction === 'asc') ? 'desc' : 'asc' })
   const renderSortIcon = (key) => sortConfig.key !== key ? <ChevronDown size={14} className="text-gray-300 opacity-0 group-hover:opacity-100" /> : (sortConfig.direction === 'asc' ? <ChevronUp size={14} className="text-gray-800" /> : <ChevronDown size={14} className="text-gray-800" />)
 
-  // CHỨC NĂNG XUẤT EXCEL THỰC TẾ (Tải file .csv mã hóa UTF-8 BOM chuẩn hiển thị Tiếng Việt)
   const handleExportExcel = () => {
     const headers = ["Book ID", "Guest Name", "Room Type", "Room No", "Check In", "Check Out", "Status", "Total Paid"]
-    const rows = filteredBookings.map(b => [
-      `#${b.order_id}`,
-      b.guest_name,
-      b.room_type,
-      b.room_number,
-      b.check_in,
-      b.check_out,
-      b.status,
-      `$${b.total}`
-    ])
-    
-    // Thêm ký tự đặc biệt \uFEFF ở đầu để Excel nhận diện đúng bảng mã định dạng UTF-8, không bị lỗi font dấu Tiếng Việt
+    const rows = filteredBookings.map(b => [`#${b.order_id}`, b.guest_name, b.room_type, b.room_number, b.check_in, b.check_out, b.status, `$${b.total}`])
     let csvContent = "\uFEFF" 
     csvContent += headers.join(",") + "\n"
-    rows.forEach(row => {
-      csvContent += row.map(val => `"${val.toString().replace(/"/g, '""')}"`).join(",") + "\n"
-    })
-    
+    rows.forEach(row => { csvContent += row.map(val => `"${val.toString().replace(/"/g, '""')}"`).join(",") + "\n" })
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
@@ -614,7 +671,6 @@ const ReservationListView = ({ bookings, onNew, onSelect }) => {
     document.body.removeChild(link)
   }
 
-  // CHỨC NĂNG XUẤT PDF THỰC TẾ (Mở tab in ấn chuyên nghiệp, tự kích hoạt hộp thoại Save to PDF)
   const handleExportPDF = () => {
     const printWindow = window.open('', '_blank')
     printWindow.document.write(`
@@ -645,36 +701,12 @@ const ReservationListView = ({ bookings, onNew, onSelect }) => {
             <p><strong>Tổng số bản ghi thỏa mãn:</strong> ${filteredBookings.length} lượt đặt phòng</p>
           </div>
           <table>
-            <thead>
-              <tr>
-                <th>Book ID</th>
-                <th>Guest Name</th>
-                <th>Room Type</th>
-                <th>Room No</th>
-                <th>Check In</th>
-                <th>Check Out</th>
-                <th>Status</th>
-                <th>Total Paid</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Book ID</th><th>Guest Name</th><th>Room Type</th><th>Room No</th><th>Check In</th><th>Check Out</th><th>Status</th><th>Total Paid</th></tr></thead>
             <tbody>
-              ${filteredBookings.map(b => `
-                <tr>
-                  <td>#${b.order_id}</td>
-                  <td><strong>${b.guest_name}</strong></td>
-                  <td>${b.room_type}</td>
-                  <td><span style="color: #4f46e5; font-weight: bold;">Room ${b.room_number}</span></td>
-                  <td>${b.check_in}</td>
-                  <td>${b.check_out}</td>
-                  <td><span class="status-badge">${b.status}</span></td>
-                  <td><strong>$${b.total.toFixed(2)}</strong></td>
-                </tr>
-              `).join('')}
+              ${filteredBookings.map(b => `<tr><td>#${b.order_id}</td><td><strong>${b.guest_name}</strong></td><td>${b.room_type}</td><td><span style="color: #4f46e5; font-weight: bold;">Room ${b.room_number}</span></td><td>${b.check_in}</td><td>${b.check_out}</td><td><span class="status-badge">${b.status}</span></td><td><strong>$${b.total.toFixed(2)}</strong></td></tr>`).join('')}
             </tbody>
           </table>
-          <script>
-            window.onload = function() { window.print(); setTimeout(function() { window.close(); }, 500); }
-          </script>
+          <script>window.onload = function() { window.print(); setTimeout(function() { window.close(); }, 500); }</script>
         </body>
       </html>
     `)
@@ -682,54 +714,70 @@ const ReservationListView = ({ bookings, onNew, onSelect }) => {
   }
 
   return (
-    <div className="animate-fade-in bg-white rounded-2xl border h-[85vh] flex flex-col overflow-hidden">
-      <div className="px-8 py-5 border-b flex justify-between items-center bg-white z-10">
-        <div><p className="text-xs text-gray-500 font-medium uppercase tracking-wider">Guest Database</p><h2 className="text-2xl font-bold text-gray-800">Booking Management</h2></div>
+    <div className="animate-fade-in bg-white rounded-2xl border border-gray-200 h-[85vh] flex flex-col overflow-hidden shadow-sm">
+      
+      {/* HEADER: Y CHANG TIMELINE */}
+      <div className="px-8 py-5 border-b border-gray-100 flex justify-between items-center bg-white z-20">
+        <div>
+          <p className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Guest Database</p>
+          <h2 className="text-3xl font-black text-gray-800">Booking Management</h2>
+        </div>
         
-        <div className="flex gap-3 items-center">
+        <div className="flex gap-4 items-center">
+          {/* Ô Tìm Kiếm - Thiết kế lại bo tròn */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
+            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
             <input 
               type="text" placeholder="Search booking ID, name..." 
-              className="pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none w-64 focus:bg-white focus:ring-2 focus:ring-[#eaff96] transition"
+              className="pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm outline-none w-56 focus:bg-white focus:ring-2 focus:ring-[#eaff96] transition font-medium"
               value={bookingSearch} onChange={e => setBookingSearch(e.target.value)}
             />
           </div>
-          {/* GẮN SỰ KIỆN XUẤT FILE THỰC TẾ VÀO CÁC NÚT BẤM */}
-          <button onClick={handleExportPDF} className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-lg text-sm font-bold text-gray-600 hover:bg-gray-50 transition shadow-sm"><FileText size={16}/> Export PDF</button>
-          <button onClick={handleExportExcel} className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-lg text-sm font-bold text-gray-600 hover:bg-gray-50 transition shadow-sm"><Download size={16}/> Export Excel</button>
-          <button onClick={onNew} className={`${themeColor} px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 transition hover:brightness-95 shadow-sm`}><Plus size={18}/> Create booking</button>
+
+          <button onClick={handleExportPDF} className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-50 transition shadow-sm"><FileText size={16}/> PDF</button>
+          <button onClick={handleExportExcel} className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-50 transition shadow-sm"><Download size={16}/> Excel</button>
+          
+          {/* NÚT CHUYỂN ĐỔI */}
+          <div className="flex p-1 bg-gray-100/80 rounded-xl border border-gray-200 shadow-inner">
+            <button onClick={() => onViewChange('timeline')} className={`px-5 py-2 rounded-lg text-sm font-black transition ${currentView === 'timeline' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-400 hover:text-gray-800'}`}>Timeline</button>
+            <button onClick={() => onViewChange('list')} className={`px-5 py-2 rounded-lg text-sm font-black transition ${currentView === 'list' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-400 hover:text-gray-800'}`}>List View</button>
+          </div>
+
+          {/* NÚT TẠO BOOKING - THEO CHUẨN MÀU ĐEN + XANH DẠI */}
+          <button onClick={onNew} className="bg-gray-900 px-6 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 text-[#eaff96] hover:bg-gray-800 transition shadow-md">
+            <Plus size={18}/> Create new booking
+          </button>
         </div>
       </div>
       
-      <div className="flex-1 overflow-y-auto custom-scrollbar">
+      {/* NỘI DUNG BẢNG */}
+      <div className="flex-1 overflow-y-auto custom-scrollbar bg-gray-50/30">
         <table className="w-full text-sm text-left">
-          <thead className="text-xs text-gray-500 bg-white sticky top-0 border-b z-10">
+          <thead className="text-xs text-gray-400 bg-white sticky top-0 border-b border-gray-200 z-10 shadow-sm uppercase tracking-wider font-black">
             <tr>
-              <th className="px-6 py-4 font-bold cursor-pointer group" onClick={() => requestSort('order_id')}><div className="flex gap-1">ID {renderSortIcon('order_id')}</div></th>
-              <th className="px-6 py-4 font-bold cursor-pointer group" onClick={() => requestSort('guest_name')}><div className="flex gap-1">Name {renderSortIcon('guest_name')}</div></th>
-              <th className="px-6 py-4 font-bold cursor-pointer group" onClick={() => requestSort('room_type')}><div className="flex gap-1">Room {renderSortIcon('room_type')}</div></th>
-              <th className="px-6 py-4 font-bold cursor-pointer group" onClick={() => requestSort('room_number')}><div className="flex gap-1">No. {renderSortIcon('room_number')}</div></th>
-              <th className="px-6 py-4 font-bold cursor-pointer group" onClick={() => requestSort('check_in')}><div className="flex gap-1"><CalendarIcon size={14}/> Check In {renderSortIcon('check_in')}</div></th>
-              <th className="px-6 py-4 font-bold cursor-pointer group" onClick={() => requestSort('check_out')}><div className="flex gap-1"><CalendarIcon size={14}/> Check Out {renderSortIcon('check_out')}</div></th>
-              <th className="px-6 py-4 font-bold cursor-pointer group" onClick={() => requestSort('status')}><div className="flex gap-1">Status {renderSortIcon('status')}</div></th>
+              <th className="px-8 py-5 cursor-pointer group" onClick={() => requestSort('order_id')}><div className="flex items-center gap-1">ID {renderSortIcon('order_id')}</div></th>
+              <th className="px-6 py-5 cursor-pointer group" onClick={() => requestSort('guest_name')}><div className="flex items-center gap-1">Name {renderSortIcon('guest_name')}</div></th>
+              <th className="px-6 py-5 cursor-pointer group" onClick={() => requestSort('room_type')}><div className="flex items-center gap-1">Room {renderSortIcon('room_type')}</div></th>
+              <th className="px-6 py-5 cursor-pointer group" onClick={() => requestSort('room_number')}><div className="flex items-center gap-1">No. {renderSortIcon('room_number')}</div></th>
+              <th className="px-6 py-5 cursor-pointer group" onClick={() => requestSort('check_in')}><div className="flex items-center gap-1"><CalendarIcon size={14}/> Check In {renderSortIcon('check_in')}</div></th>
+              <th className="px-6 py-5 cursor-pointer group" onClick={() => requestSort('check_out')}><div className="flex items-center gap-1"><CalendarIcon size={14}/> Check Out {renderSortIcon('check_out')}</div></th>
+              <th className="px-6 py-5 cursor-pointer group" onClick={() => requestSort('status')}><div className="flex items-center gap-1">Status {renderSortIcon('status')}</div></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-50">
-            {filteredBookings.length === 0 ? <tr><td colSpan="7" className="text-center py-10 text-gray-400 italic">Không tìm thấy dữ liệu đặt phòng phù hợp với từ khóa.</td></tr> : 
-filteredBookings.map((res) => {
-              const currentStatus = getDynamicStatus(res); // Gọi hàm tính toán trạng thái
+          <tbody className="divide-y divide-gray-100 bg-white">
+            {filteredBookings.length === 0 ? <tr><td colSpan="7" className="text-center py-10 text-gray-400 italic font-bold">Không tìm thấy dữ liệu đặt phòng phù hợp với từ khóa.</td></tr> : 
+            filteredBookings.map((res) => {
+              const currentStatus = getDynamicStatus(res);
               return (
-                <tr key={res.order_id} onClick={() => onSelect(res)} className="hover:bg-gray-50 cursor-pointer transition">
-                  <td className="px-6 py-4 font-medium text-gray-500">#{res.order_id}</td>
-                  <td className="px-6 py-4 font-bold text-gray-800">{res.guest_name}</td>
-                  <td className="px-6 py-4 text-gray-600">{res.room_type}</td>
-                  <td className="px-6 py-4 font-bold text-indigo-600">{res.room_number}</td>
-                  <td className="px-6 py-4 text-gray-500">{res.check_in}</td>
-                  <td className="px-6 py-4 text-gray-500">{res.check_out}</td>
+                <tr key={res.order_id} onClick={() => onSelect(res)} className="hover:bg-gray-50/80 cursor-pointer transition">
+                  <td className="px-8 py-4 font-bold text-gray-400">#{res.order_id}</td>
+                  <td className="px-6 py-4 font-black text-gray-800 text-base">{res.guest_name}</td>
+                  <td className="px-6 py-4 font-bold text-gray-500">{res.room_type}</td>
+                  <td className="px-6 py-4 font-black text-gray-900">#{res.room_number}</td>
+                  <td className="px-6 py-4 font-bold text-gray-500">{res.check_in}</td>
+                  <td className="px-6 py-4 font-bold text-gray-500">{res.check_out}</td>
                   <td className="px-6 py-4">
-                    {/* Chỗ này đã được gắn logic đổi màu và đổi chữ tự động */}
-                    <span className={`px-2.5 py-1 rounded-md text-xs font-bold ${getStatusStyle(currentStatus)}`}>
+                    <span className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-wide ${getStatusStyle(currentStatus)}`}>
                       {currentStatus}
                     </span>
                   </td>
@@ -744,6 +792,9 @@ filteredBookings.map((res) => {
 }
 
 // BẢN IN HÓA ĐƠN CHUYÊN NGHIỆP TẠI QUẦY (POS RECEIPT)
+ // ==========================================
+// CÁC MÀN HÌNH PHỤ TRỢ ĐẶT PHÒNG (STYLE DAI HOTEL)
+// ==========================================
 const BillReceiptModal = ({ data, type, onClose }) => {
   const isBooking = type === 'booking'
   
@@ -793,16 +844,21 @@ const BillReceiptModal = ({ data, type, onClose }) => {
 
   return (
     <div className="fixed inset-0 bg-gray-900/80 backdrop-blur-sm z-50 flex items-center justify-center animate-fade-in">
-      <div className="bg-white w-[400px] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-        <div className="bg-gray-800 p-6 text-center text-white"><h2 className="text-2xl font-black tracking-widest">DAI HOTEL</h2><p className="text-green-400 text-sm font-bold mt-1">{isBooking ? 'PREPAID RECEIPT' : 'SERVICES RECEIPT'}</p></div>
-        <div className="p-6">
-          <div className="flex justify-center mb-4"><div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center"><Check size={32} className="stroke-[3]"/></div></div>
-          <p className="text-center font-bold text-xl mb-6 text-gray-800">{isBooking ? 'Booking Confirmed!' : 'Checkout Completed!'}</p>
-          <div className="flex justify-between items-center text-xl font-black text-gray-800"><span>TOTAL PAID:</span><span className="text-orange-500">${isBooking ? data.total.toFixed(2) : (data.services_total || 0).toFixed(2)}</span></div>
+      <div className="bg-white w-[400px] rounded-3xl shadow-2xl overflow-hidden flex flex-col border border-gray-100">
+        <div className="bg-gray-900 p-8 text-center text-white">
+          <h2 className="text-3xl font-black tracking-widest text-[#eaff96]">DAI HOTEL</h2>
+          <p className="text-gray-300 text-xs font-bold mt-2 tracking-widest uppercase">{isBooking ? 'Prepaid Receipt' : 'Services Receipt'}</p>
         </div>
-        <div className="flex p-4 gap-3 bg-gray-50 border-t border-gray-100">
-          <button onClick={onClose} className="flex-1 py-3 border border-gray-200 bg-white rounded-xl font-bold text-gray-600 hover:bg-gray-100 transition">Close</button>
-          <button onClick={handlePrint} className="flex-1 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 flex items-center justify-center gap-2 transition shadow-md"><Printer size={18}/> Print Bill</button>
+        <div className="p-8">
+          <div className="flex justify-center mb-6"><div className="w-20 h-20 bg-[#eaff96]/20 text-gray-900 rounded-full flex items-center justify-center"><Check size={40} className="stroke-[3]"/></div></div>
+          <p className="text-center font-black text-2xl mb-8 text-gray-800">{isBooking ? 'Booking Confirmed!' : 'Checkout Completed!'}</p>
+          <div className="flex justify-between items-center text-xl font-black text-gray-800 bg-gray-50 p-4 rounded-xl border border-gray-100">
+            <span>TOTAL PAID:</span><span className="text-gray-900">${isBooking ? data.total.toFixed(2) : (data.services_total || 0).toFixed(2)}</span>
+          </div>
+        </div>
+        <div className="flex p-5 gap-4 bg-white border-t border-gray-100">
+          <button onClick={onClose} className="flex-1 py-3.5 border border-gray-200 bg-white rounded-xl font-bold text-gray-600 hover:bg-gray-50 transition">Close</button>
+          <button onClick={handlePrint} className="flex-1 py-3.5 bg-gray-900 text-[#eaff96] rounded-xl font-black hover:bg-gray-800 flex items-center justify-center gap-2 transition shadow-md"><Printer size={18}/> Print Bill</button>
         </div>
       </div>
     </div>
@@ -811,21 +867,54 @@ const BillReceiptModal = ({ data, type, onClose }) => {
 
 const GuestDetailView = ({ reservation, onBack, onCheckout }) => {
   return (
-    <div className="animate-fade-in bg-[#fafafa] h-[85vh] flex flex-col overflow-hidden p-2">
-      <div className="flex px-2 mb-6 justify-between"><div className="flex items-center gap-4"><button onClick={onBack} className="p-2 hover:bg-gray-200 rounded-full"><ArrowLeft size={20}/></button><h2 className="text-2xl font-bold">{reservation.guest_name}</h2></div></div>
-      <div className="flex-1 flex gap-6 pb-10">
-        <div className="w-2/3 bg-white p-6 rounded-2xl border space-y-4">
-          <h3 className="text-xl font-bold text-gray-800">{reservation.room_type} Room #{reservation.room_number}</h3>
-          <p className="text-sm text-gray-500">Check in: {reservation.check_in} | Check out: {reservation.check_out}</p>
-          <div className="border-t pt-4">
-            <h4 className="font-bold mb-2">Service Logs</h4>
-            {reservation.services?.map((s, i) => <div key={i} className="flex justify-between text-sm py-1"><span>{s.name}</span><span className="font-bold">${s.price}</span></div>)}
+    <div className="animate-fade-in bg-white border border-gray-200 rounded-2xl h-[85vh] flex flex-col overflow-hidden p-8 shadow-sm">
+      <div className="flex mb-8 justify-between items-center border-b border-gray-100 pb-6">
+        <div className="flex items-center gap-4">
+          <button onClick={onBack} className="p-2.5 hover:bg-gray-100 bg-gray-50 border border-gray-200 rounded-xl transition"><ArrowLeft size={20} className="text-gray-600"/></button>
+          <div>
+            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Guest Profile</p>
+            <h2 className="text-3xl font-black text-gray-800">{reservation.guest_name}</h2>
           </div>
         </div>
-        <div className="w-1/3 bg-white p-6 rounded-2xl border flex flex-col justify-between h-fit">
-          <div><h3 className="text-lg font-bold mb-4">Checkout Summary</h3><div className="flex justify-between text-sm mb-2"><span>Prepaid upfront</span><span>${reservation.total}</span></div><div className="flex justify-between text-sm mb-4 text-orange-500"><span>Services fee</span><span>${reservation.services_total}</span></div></div>
-          <div className="border-t pt-4 flex justify-between font-black text-lg mb-6"><span>Collect Extra</span><span className="text-orange-500">${reservation.services_total}</span></div>
-          {reservation.status === 'In house' && <button onClick={() => onCheckout(reservation)} className="w-full bg-orange-500 text-white py-3 rounded-xl font-bold hover:bg-orange-600">Complete Checkout & Bill</button>}
+        <span className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wide ${getStatusStyle(reservation.status)}`}>{reservation.status}</span>
+      </div>
+      <div className="flex-1 flex gap-8 pb-4">
+        <div className="w-2/3 bg-gray-50/50 p-8 rounded-3xl border border-gray-100 space-y-6 overflow-y-auto custom-scrollbar">
+          <div className="flex justify-between items-center bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+            <div>
+              <p className="text-sm font-bold text-gray-400 mb-1">Room Information</p>
+              <h3 className="text-2xl font-black text-gray-800">{reservation.room_type} <span className="text-gray-400">#{reservation.room_number}</span></h3>
+            </div>
+            <div className="text-right">
+              <p className="text-sm font-bold text-gray-800 flex items-center gap-2"><CalendarIcon size={16} className="text-gray-400"/> In: {reservation.check_in}</p>
+              <p className="text-sm font-bold text-gray-800 flex items-center gap-2 mt-2"><CalendarIcon size={16} className="text-gray-400"/> Out: {reservation.check_out}</p>
+            </div>
+          </div>
+          <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+            <h4 className="font-black text-lg text-gray-800 mb-4">Service Logs</h4>
+            <div className="space-y-3">
+              {reservation.services?.length === 0 ? <p className="text-gray-400 text-sm italic font-medium">No services used yet.</p> : 
+                reservation.services?.map((s, i) => <div key={i} className="flex justify-between items-center text-sm py-3 border-b border-gray-50 last:border-0"><span className="font-bold text-gray-600">{s.name}</span><span className="font-black text-gray-900">${s.price.toFixed(2)}</span></div>)
+              }
+            </div>
+          </div>
+        </div>
+        <div className="w-1/3 bg-white p-8 rounded-3xl border border-gray-200 shadow-lg flex flex-col justify-between h-fit relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-full h-2 bg-gray-900"></div>
+          <div>
+            <h3 className="text-xl font-black text-gray-800 mb-6">Checkout Summary</h3>
+            <div className="space-y-4">
+              <div className="flex justify-between text-sm font-bold text-gray-500"><span>Prepaid upfront</span><span>${reservation.total.toFixed(2)}</span></div>
+              <div className="flex justify-between text-sm font-bold text-gray-500"><span>Services fee</span><span>${reservation.services_total.toFixed(2)}</span></div>
+            </div>
+          </div>
+          <div className="mt-8 pt-6 border-t border-gray-100">
+            <div className="flex justify-between font-black text-2xl mb-8 text-gray-900"><span>Collect Extra</span><span>${reservation.services_total.toFixed(2)}</span></div>
+            {reservation.status === 'In house' ? 
+              <button onClick={() => onCheckout(reservation)} className="w-full bg-gray-900 text-[#eaff96] py-4 rounded-xl font-black text-lg hover:bg-gray-800 transition shadow-md flex items-center justify-center gap-2"><CreditCard size={20}/> Checkout & Bill</button>
+              : <button disabled className="w-full bg-gray-100 text-gray-400 py-4 rounded-xl font-black text-lg cursor-not-allowed flex items-center justify-center gap-2"><Check size={20}/> Already Checked Out</button>
+            }
+          </div>
         </div>
       </div>
     </div>
@@ -857,44 +946,224 @@ const AddBookingView = ({ onBack, onSubmit, availableRooms }) => {
   const applyCoupon = () => { if (couponInput.trim() !== '') setIsCouponApplied(true) }
 
   return (
-    <div className="animate-fade-in bg-[#fafafa] h-[85vh] flex flex-col overflow-hidden p-2">
-      <div className="flex justify-between items-center mb-6"><h2 className="text-2xl font-bold">New Booking</h2><button onClick={onBack} className="px-4 py-2 border bg-white rounded-lg">Close</button></div>
-      <div className="flex-1 flex gap-6 pb-10">
-        <div className="w-2/3 bg-white p-8 rounded-2xl border space-y-6">
-          <div className="grid grid-cols-2 gap-4">
-            <div><label className="text-xs font-bold block mb-1">Check In</label><input type="date" value={form.checkIn} onChange={e=>setForm({...form, checkIn: e.target.value})} className="border p-2 rounded w-full"/></div>
-            <div><label className="text-xs font-bold block mb-1">Check Out</label><input type="date" value={form.checkOut} onChange={e=>setForm({...form, checkOut: e.target.value})} className="border p-2 rounded w-full"/></div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div><label className="text-xs font-bold block mb-1">Type</label><select value={form.roomType} onChange={e=>setForm({...form, roomType: e.target.value})} className="border p-2 rounded w-full"><option>Standard</option><option>Deluxe</option><option>Suite</option><option>Family</option></select></div>
-            <div><label className="text-xs font-bold block mb-1">Room #</label><select value={form.roomNumber} onChange={e=>setForm({...form, roomNumber: e.target.value})} className="border p-2 rounded w-full text-indigo-600 font-bold">{filteredRooms.length === 0 ? <option value="">Hết phòng trống!</option> : filteredRooms.map(r => <option key={r.cleanNum} value={r.cleanNum}>Room {r.cleanNum} (${r.price})</option>)}</select></div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div><label className="text-xs font-bold block mb-1">Guest Full Name</label><input type="text" placeholder="John Doe" value={form.guestName} onChange={e=>setForm({...form, guestName: e.target.value})} className="border p-2.5 rounded w-full outline-none"/></div>
-            <div><label className="text-xs font-bold block mb-1">ID / Passport No.</label><input type="text" placeholder="ID Number..." value={form.idPassport} onChange={e=>setForm({...form, idPassport: e.target.value})} className="border p-2.5 rounded w-full outline-none"/></div>
-          </div>
-          <label className="flex items-center gap-3 cursor-pointer mt-4" onClick={(e) => { e.preventDefault(); setForm({...form, hasBuffet: !form.hasBuffet}) }}><div className={`w-5 h-5 border rounded flex items-center justify-center ${form.hasBuffet ? 'bg-[#eaff96]' : ''}`}>{form.hasBuffet && <Check size={14}/>}</div><span className="font-bold text-sm">Include Buffet Breakfast ($35 / night)</span></label>
+    <div className="animate-fade-in bg-white border border-gray-200 rounded-2xl h-[85vh] flex flex-col overflow-hidden p-8 shadow-sm">
+      <div className="flex justify-between items-center mb-8 border-b border-gray-100 pb-6">
+        <div>
+          <p className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Reservation</p>
+          <h2 className="text-3xl font-black text-gray-800">New Booking</h2>
         </div>
-        <div className="w-1/3 bg-white p-6 rounded-2xl border flex flex-col justify-between">
-          <div>
-            <h3 className="font-bold text-lg mb-4">Billing Checkout</h3>
-            <div className="flex justify-between text-sm mb-2"><span>Room fee</span><span>${roomTotal.toFixed(2)}</span></div>
-            <div className="flex justify-between text-sm mb-4"><span>Buffet fee</span><span>${buffetTotal.toFixed(2)}</span></div>
-            <div className="flex justify-between text-sm mb-4 text-red-500 font-bold"><span>Discount (10% Room)</span><span>-${discountTotal.toFixed(2)}</span></div>
-            <div className="flex gap-2 mb-4"><input type="text" placeholder="Coupon..." value={couponInput} onChange={e=>setCouponInput(e.target.value)} disabled={isCouponApplied} className="border p-2 rounded flex-1 text-sm disabled:bg-gray-100"/><button onClick={applyCoupon} disabled={isCouponApplied} className="border px-3 py-2 rounded font-bold text-sm bg-gray-800 text-white">Apply</button></div>
+        <button onClick={onBack} className="px-5 py-2.5 bg-gray-50 border border-gray-200 text-gray-600 rounded-xl font-bold hover:bg-gray-100 transition flex items-center gap-2"><X size={18}/> Cancel</button>
+      </div>
+      
+      <div className="flex-1 flex gap-8 pb-4">
+        <div className="w-2/3 bg-gray-50/50 p-8 rounded-3xl border border-gray-100 space-y-8 overflow-y-auto custom-scrollbar">
+          
+          <div className="grid grid-cols-2 gap-6">
+            <div><label className="text-xs font-black text-gray-500 uppercase tracking-wide block mb-2">Check In</label><input type="date" value={form.checkIn} onChange={e=>setForm({...form, checkIn: e.target.value})} className="bg-white border border-gray-200 p-3.5 rounded-xl w-full font-bold text-gray-800 outline-none focus:ring-2 focus:ring-[#eaff96] transition"/></div>
+            <div><label className="text-xs font-black text-gray-500 uppercase tracking-wide block mb-2">Check Out</label><input type="date" value={form.checkOut} onChange={e=>setForm({...form, checkOut: e.target.value})} className="bg-white border border-gray-200 p-3.5 rounded-xl w-full font-bold text-gray-800 outline-none focus:ring-2 focus:ring-[#eaff96] transition"/></div>
           </div>
-          <div className="border-t pt-4"><div className="flex justify-between text-xl font-black mb-4"><span>Total Prepaid</span><span className="text-orange-500">${finalTotal.toFixed(2)}</span></div><button onClick={() => { if(!form.guestName || !form.idPassport) return alert("Vui lòng điền đủ Tên và ID/Passport!"); onSubmit({...form, roomTotal, buffetTotal, discountTotal, taxAmount, total: finalTotal}) }} className={`w-full py-4 ${themeColor} rounded-xl font-black shadow-md`}>Confirm Booking</button></div>
+          
+          <div className="grid grid-cols-2 gap-6">
+            <div><label className="text-xs font-black text-gray-500 uppercase tracking-wide block mb-2">Room Type</label><select value={form.roomType} onChange={e=>setForm({...form, roomType: e.target.value})} className="bg-white border border-gray-200 p-3.5 rounded-xl w-full font-bold text-gray-800 outline-none focus:ring-2 focus:ring-[#eaff96] transition"><option>Standard</option><option>Deluxe</option><option>Suite</option><option>Family</option></select></div>
+            <div><label className="text-xs font-black text-gray-500 uppercase tracking-wide block mb-2">Select Room</label><select value={form.roomNumber} onChange={e=>setForm({...form, roomNumber: e.target.value})} className="bg-white border border-gray-200 p-3.5 rounded-xl w-full font-black text-gray-900 outline-none focus:ring-2 focus:ring-[#eaff96] transition">{filteredRooms.length === 0 ? <option value="">Hết phòng trống!</option> : filteredRooms.map(r => <option key={r.cleanNum} value={r.cleanNum}>Room #{r.cleanNum} (${r.price}/night)</option>)}</select></div>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-6">
+            <div><label className="text-xs font-black text-gray-500 uppercase tracking-wide block mb-2">Guest Full Name</label><input type="text" placeholder="John Doe" value={form.guestName} onChange={e=>setForm({...form, guestName: e.target.value})} className="bg-white border border-gray-200 p-3.5 rounded-xl w-full font-bold text-gray-800 outline-none focus:ring-2 focus:ring-[#eaff96] transition"/></div>
+            <div><label className="text-xs font-black text-gray-500 uppercase tracking-wide block mb-2">ID / Passport No.</label><input type="text" placeholder="ID Number..." value={form.idPassport} onChange={e=>setForm({...form, idPassport: e.target.value})} className="bg-white border border-gray-200 p-3.5 rounded-xl w-full font-bold text-gray-800 outline-none focus:ring-2 focus:ring-[#eaff96] transition"/></div>
+          </div>
+          
+          <label className="flex items-center gap-4 cursor-pointer mt-4 bg-white p-4 rounded-xl border border-gray-200 hover:border-gray-400 hover:shadow-sm transition" onClick={(e) => { e.preventDefault(); setForm({...form, hasBuffet: !form.hasBuffet}) }}>
+            <div className={`w-6 h-6 border-2 rounded-lg flex items-center justify-center transition-colors ${form.hasBuffet ? 'bg-gray-900 border-gray-900' : 'bg-gray-50 border-gray-300'}`}>{form.hasBuffet && <Check size={16} className="text-[#eaff96] stroke-[3]"/>}</div>
+            <div>
+              <span className="font-black text-base text-gray-800 block">Include Buffet Breakfast</span>
+              <span className="font-bold text-xs text-gray-400">$35 / night per person</span>
+            </div>
+          </label>
+        </div>
+        
+        <div className="w-1/3 bg-gray-900 p-8 rounded-3xl shadow-xl flex flex-col justify-between relative overflow-hidden">
+          {/* Vùng phát sáng nền ở góc phải trên (chỉ thuần thẩm mỹ đồ họa) */}
+          <div className="absolute top-0 right-0 w-32 h-32 bg-[#eaff96] opacity-10 rounded-full blur-2xl transform translate-x-10 -translate-y-10"></div>
+          <div className="relative z-10">
+            <h3 className="font-black text-2xl mb-8 text-white">Payment Summary</h3>
+            <div className="space-y-5">
+              <div className="flex justify-between text-sm font-bold text-gray-400"><span>Room charge ({calcNights} nights)</span><span className="text-white">${roomTotal.toFixed(2)}</span></div>
+              <div className="flex justify-between text-sm font-bold text-gray-400"><span>Buffet breakfast</span><span className="text-white">${buffetTotal.toFixed(2)}</span></div>
+              <div className="flex justify-between text-sm font-bold text-gray-400"><span>Taxes & Fees</span><span className="text-white">${taxAmount.toFixed(2)}</span></div>
+              <div className="flex justify-between text-sm font-black text-[#eaff96]"><span>Discount (10% Coupon)</span><span>-${discountTotal.toFixed(2)}</span></div>
+            </div>
+            
+            <div className="flex gap-2 mt-8">
+              <input type="text" placeholder="Promo code..." value={couponInput} onChange={e=>setCouponInput(e.target.value)} disabled={isCouponApplied} className="bg-gray-800 border border-gray-700 p-3 rounded-xl flex-1 text-sm text-white outline-none focus:border-[#eaff96] disabled:opacity-50 font-bold"/>
+              <button onClick={applyCoupon} disabled={isCouponApplied} className="bg-gray-700 px-5 py-3 rounded-xl font-black text-sm text-white hover:bg-gray-600 transition disabled:opacity-50">Apply</button>
+            </div>
+          </div>
+          
+          <div className="relative z-10 border-t border-gray-800 pt-6 mt-8">
+            <div className="flex justify-between items-end mb-6">
+              <span className="text-gray-400 font-bold">Total Prepaid</span>
+              <span className="text-[#eaff96] text-4xl font-black">${finalTotal.toFixed(2)}</span>
+            </div>
+            <button onClick={() => { if(!form.guestName || !form.idPassport) return alert("Vui lòng điền đủ Tên và ID/Passport!"); onSubmit({...form, roomTotal, buffetTotal, discountTotal, taxAmount, total: finalTotal}) }} className={`w-full py-4.5 bg-[#eaff96] text-gray-900 rounded-xl font-black text-lg shadow-lg hover:brightness-95 transition flex items-center justify-center gap-2`}>
+              <Check size={20} className="stroke-[3]"/> Confirm Booking
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+// ==========================================
+// 3.2 GIAO DIỆN SƠ ĐỒ THỜI GIAN (TIMELINE/GANTT CHART)
+// ==========================================
+const ReservationTimelineView = ({ bookings, onNew, currentView, onViewChange }) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const startDate = new Date(today);
+  startDate.setDate(today.getDate() - 2);
+
+  const days = Array.from({ length: 14 }).map((_, i) => {
+    const d = new Date(startDate);
+    d.setDate(startDate.getDate() + i);
+    return d;
+  });
+
+  const roomGroups = { 'Suite': [], 'Deluxe': [], 'Standard': [], 'Family': [] };
+  bookings.forEach(b => {
+    if (!roomGroups[b.room_type]) roomGroups[b.room_type] = [];
+    if (!roomGroups[b.room_type].includes(b.room_number)) roomGroups[b.room_type].push(b.room_number);
+  });
+
+  const cellWidth = 120; 
+
+  return (
+    <div className="animate-fade-in bg-white rounded-2xl border border-gray-200 h-[85vh] flex flex-col overflow-hidden shadow-sm">
+      {/* HEADER: Đã đưa nút Toggle vào đây cho an toàn, không bị đè */}
+      <div className="px-8 py-5 border-b border-gray-100 flex justify-between items-center bg-white z-20">
+        <div>
+          <p className="text-xs text-gray-500 font-bold uppercase tracking-wider mb-1">Booking Timeline</p>
+          <h2 className="text-3xl font-black text-gray-800">
+            {today.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+          </h2>
+        </div>
+        <div className="flex gap-4 items-center">
+          {/* NÚT CHUYỂN ĐỔI CHẾ ĐỘ XEM ĐƯỢC TÍCH HỢP VÀO HEADER */}
+          <div className="flex p-1 bg-gray-100/80 rounded-xl border border-gray-200 shadow-inner">
+            <button onClick={() => onViewChange('timeline')} className={`px-5 py-2 rounded-lg text-sm font-black transition ${currentView === 'timeline' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-400 hover:text-gray-800'}`}>Timeline</button>
+            <button onClick={() => onViewChange('list')} className={`px-5 py-2 rounded-lg text-sm font-black transition ${currentView === 'list' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-400 hover:text-gray-800'}`}>List View</button>
+          </div>
+          
+          <button onClick={onNew} className="bg-gray-900 px-6 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 text-[#eaff96] hover:bg-gray-800 transition shadow-md">
+            <Plus size={18}/> Create new booking
+          </button>
+        </div>
+      </div>
+
+      {/* TIMELINE BODY */}
+      <div className="flex-1 overflow-auto relative custom-scrollbar bg-gray-50/30">
+        <div className="min-w-max">
+          
+          {/* THANH NGÀY THÁNG */}
+          <div className="flex sticky top-0 z-30 bg-white border-b border-gray-200 shadow-sm">
+            <div className="w-56 shrink-0 border-r border-gray-200 bg-gray-50/50 p-4 font-black text-gray-800 flex items-end">
+              Room Category
+            </div>
+            <div className="flex">
+              {days.map((d, i) => {
+                const isToday = d.getTime() === today.getTime();
+                return (
+                  <div key={i} style={{ width: cellWidth }} className={`shrink-0 flex flex-col items-center justify-center py-3 border-r border-gray-100 ${isToday ? 'bg-[#eaff96]/20' : 'bg-white'}`}>
+                    <p className={`text-[10px] font-black uppercase ${isToday ? 'text-gray-900' : 'text-gray-400'}`}>
+                      {d.toLocaleDateString('en-US', { weekday: 'short' })}
+                    </p>
+                    <div className={`mt-1 w-9 h-9 flex items-center justify-center rounded-xl text-lg font-black ${isToday ? 'bg-[#eaff96] text-gray-900 shadow-sm border border-[#d4eb71]' : 'text-gray-700'}`}>
+                      {d.getDate()}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* RENDER CÁC PHÒNG */}
+          {Object.entries(roomGroups).map(([type, rooms]) => {
+            if (rooms.length === 0) return null;
+            return (
+              <div key={type}>
+                <div className="bg-gray-100/80 px-6 py-2.5 sticky left-0 z-20 border-b border-gray-200">
+                  <h3 className="text-xs font-black text-gray-500 uppercase tracking-widest">{type} Rooms</h3>
+                </div>
+                
+                {rooms.map(roomNum => {
+                  const roomBookings = bookings.filter(b => b.room_number === roomNum);
+                  return (
+                    <div key={roomNum} className="flex border-b border-gray-100 bg-white hover:bg-gray-50/80 transition relative group h-24">
+                      
+                      <div className="w-56 shrink-0 border-r border-gray-200 p-4 sticky left-0 z-10 bg-white group-hover:bg-gray-50/80 flex flex-col justify-center">
+                        <p className="font-black text-gray-800 text-lg">{type} <span className="text-gray-400 font-medium">#{roomNum}</span></p>
+                      </div>
+                      
+                      <div className="flex relative" style={{ width: days.length * cellWidth }}>
+                        {days.map((_, i) => (
+                          <div key={i} style={{ width: cellWidth }} className="shrink-0 border-r border-gray-100 relative group/cell">
+                            <div className="absolute inset-2 border-2 border-dashed border-gray-200 rounded-xl opacity-0 group-hover/cell:opacity-100 flex items-center justify-center text-gray-400 bg-white cursor-pointer hover:border-[#eaff96] hover:bg-[#eaff96]/10 hover:text-gray-800 transition" onClick={onNew}>
+                              <Plus size={20} />
+                            </div>
+                          </div>
+                        ))}
+                        
+                        {/* KHỐI BOOKING ĐÃ ĐƯỢC CHUẨN HÓA LOGIC MATH.ROUND() */}
+                        {roomBookings.map(b => {
+                          const bStart = new Date(b.check_in); bStart.setHours(0,0,0,0);
+                          const bEnd = new Date(b.check_out); bEnd.setHours(0,0,0,0);
+                          
+                          // Ép kiểu làm tròn để tránh số lẻ mili-giây gây lệch pixel
+                          let startDiff = Math.round((bStart - startDate) / (1000*60*60*24));
+                          let length = Math.round((bEnd - bStart) / (1000*60*60*24));
+                          
+                          if (startDiff < 0) { length += startDiff; startDiff = 0; }
+                          if (startDiff + length > days.length) length = days.length - startDiff;
+                          if (length <= 0 || startDiff >= days.length) return null;
+
+                          // Theme Style theo chuẩn Dai Hotel (#eaff96)
+                          const isUpcoming = b.status === 'Upcoming';
+                          const bgColor = isUpcoming ? 'bg-white border-gray-200 shadow-sm' : 'bg-[#eaff96] border-[#d4eb71] shadow-md';
+                          const txtColor = isUpcoming ? 'text-gray-600' : 'text-gray-900';
+                          const iconColor = isUpcoming ? 'text-gray-400' : 'text-gray-700';
+
+                          return (
+                            <div key={b.order_id} 
+                                 className={`absolute top-3 bottom-3 rounded-2xl border p-3.5 overflow-hidden cursor-pointer hover:brightness-95 transition z-10 flex flex-col justify-center ${bgColor}`}
+                                 style={{ left: `${startDiff * cellWidth + 8}px`, width: `${length * cellWidth - 16}px` }}
+                                 title={b.guest_name}>
+                              <p className={`text-sm font-black truncate mb-1 ${txtColor}`}>{b.guest_name}</p>
+                              <div className={`text-xs font-bold flex items-center gap-3 ${iconColor}`}>
+                                <span className="flex items-center gap-1"><User size={12}/> {b.guests.split(' ')[0]}</span>
+                                <span className="flex items-center gap-1">🌙 {length}</span>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })}
         </div>
       </div>
     </div>
   )
 }
 
+// ==========================================
+// 3. MODULE RESERVATION (QUẢN LÝ CHUNG VÀ ĐIỀU HƯỚNG VIEW)
+// ==========================================
 const ReservationModule = ({ bookings, availableRooms, fetchAllData }) => {
-  const [view, setView] = useState('list')
+  const [view, setView] = useState('timeline') 
   const [selectedRes, setSelectedRes] = useState(null)
-  
-  // STATE MỚI ĐỂ ĐIỀU KHIỂN BẬT TẮT BILL
   const [billData, setBillData] = useState(null)
   const [billType, setBillType] = useState(null) 
 
@@ -902,7 +1171,7 @@ const ReservationModule = ({ bookings, availableRooms, fetchAllData }) => {
     try { 
       const res = await axios.post('http://127.0.0.1:5000/api/bookings/add', { guest_name: form.guestName, id_passport: form.idPassport, email: form.email, phone: form.phone, room_type: form.roomType, room_number: form.roomNumber, check_in: form.checkIn, check_out: form.checkOut, guests: form.guests, total: form.total }); 
       await fetchAllData(); 
-      setBillData({ ...form, orderId: res.data.order_id }); setBillType('booking') // Bật hóa đơn
+      setBillData({ ...form, orderId: res.data.order_id }); setBillType('booking')
     } catch (e) { alert("Lỗi hệ thống!") } 
   }
 
@@ -910,39 +1179,23 @@ const ReservationModule = ({ bookings, availableRooms, fetchAllData }) => {
     try { 
       await axios.post('http://127.0.0.1:5000/api/bookings/checkout', { order_id: reservation.order_id, room_number: reservation.room_number }); 
       await fetchAllData(); 
-      setBillData(reservation); setBillType('checkout') // Bật hóa đơn
+      setBillData(reservation); setBillType('checkout')
     } catch (e) { alert("Lỗi thanh toán!") } 
   }
 
-  const closeBillModal = () => { setBillData(null); setBillType(null); setView('list') }
+  const closeBillModal = () => { setBillData(null); setBillType(null); setView('timeline') }
 
   return (
-    <>
-      {view === 'add' && <AddBookingView onBack={() => setView('list')} onSubmit={handleAddBooking} availableRooms={availableRooms} />}
-      {view === 'detail' && <GuestDetailView reservation={selectedRes} onBack={() => setView('list')} onCheckout={handleCheckout} />}
-      {view === 'list' && <ReservationListView bookings={bookings} onNew={() => setView('add')} onSelect={(res) => { setSelectedRes(res); setView('detail') }} />}
+    <div className="relative">
+      {/* Đã bỏ thanh Menu trôi nổi (absolute) ở đây. 
+        Giờ đây nút chuyển đổi View nằm gọt gàng bên trong Header của Timeline và List View. 
+      */}
+      {view === 'add' && <AddBookingView onBack={() => setView('timeline')} onSubmit={handleAddBooking} availableRooms={availableRooms} />}
+      {view === 'detail' && <GuestDetailView reservation={selectedRes} onBack={() => setView('timeline')} onCheckout={handleCheckout} />}
+{view === 'list' && <ReservationListView bookings={bookings} onNew={() => setView('add')} onSelect={(res) => { setSelectedRes(res); setView('detail') }} currentView={view} onViewChange={setView} />}
+      {view === 'timeline' && <ReservationTimelineView bookings={bookings} onNew={() => setView('add')} currentView={view} onViewChange={setView} />}
       
-      {/* RENDER BILL RECEIPT Ở ĐÂY NẾU billData TỒN TẠI */}
       {billData && <BillReceiptModal data={billData} type={billType} onClose={closeBillModal} />}
-    </>
-  )
-}
-
-// ==========================================
-// 5. MODULE: SERVICES
-// ==========================================
-const ServicesModule = ({ bookings, fetchAllData }) => {
-  const activeBookings = bookings.filter(b => b.status === 'In house')
-  const [selectedOrder, setSelectedOrder] = useState(activeBookings.length > 0 ? activeBookings[0].order_id : null)
-  const handleAddService = async (sname, price) => {
-    if (!selectedOrder) return alert("Select guest!")
-    try { await axios.post('http://127.0.0.1:5000/api/services/add', { order_id: selectedOrder, service_name: sname, price: price }); await fetchAllData(); alert("Charged successfully!") } catch (e) {}
-  }
-  const activeGuest = activeBookings.find(b => b.order_id === selectedOrder)
-  return (
-    <div className="animate-fade-in flex gap-6 h-[85vh]">
-      <div className="w-1/3 bg-white rounded-2xl border flex flex-col overflow-hidden"><div className="p-4 border-b bg-gray-50"><h3 className="font-bold">In-House Guests</h3></div><div className="flex-1 overflow-y-auto p-2 space-y-2">{activeBookings.map(b => <div key={b.order_id} onClick={() => setSelectedOrder(b.order_id)} className={`p-4 rounded-xl cursor-pointer border ${selectedOrder === b.order_id ? 'bg-[#eaff96]/20 border-[#eaff96]' : 'border-transparent hover:bg-gray-50'}`}><div className="flex justify-between font-bold"><span>{b.guest_name}</span><span className="text-indigo-600">Room {b.room_number}</span></div></div>)}</div></div>
-      <div className="w-2/3 bg-white rounded-2xl border p-8">{activeGuest ? <div className="space-y-6"><h2>Add POS Charges for {activeGuest.guest_name}</h2><div className="grid grid-cols-2 gap-4">{[{ name: 'Spa Massage', price: 50, icon: Activity }, { name: 'Laundry Service', price: 20, icon: ShoppingBag }, { name: 'Airport Transfer', price: 100, icon: MapPin }, { name: 'In-Room Dining', price: 30, icon: Coffee }].map(s => <button key={s.name} onClick={() => handleAddService(s.name, s.price)} className="border p-6 rounded-xl flex gap-4 text-left hover:border-orange-400 font-bold"><div><h4 className="text-base">{s.name}</h4><p className="text-orange-500">${s.price}</p></div></button>)}</div></div> : <p className="text-gray-400">Select active guest</p>}</div>
     </div>
   )
 }
@@ -952,7 +1205,7 @@ const ServicesModule = ({ bookings, fetchAllData }) => {
 // ==========================================
 const LoginView = ({ onLogin }) => {
   const [isLoginMode, setIsLoginMode] = useState(true);
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(''); 
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState(''); // Chỉ dùng khi đăng ký
   const [error, setError] = useState('');
@@ -967,7 +1220,6 @@ const LoginView = ({ onLogin }) => {
       try {
         const res = await axios.post('http://127.0.0.1:5000/api/login', { username, password });
         if (res.data.status === 'success') {
-          // Thành công -> Báo cho App.jsx mở cửa
           onLogin(res.data.full_name); 
         } else {
           setError(res.data.message);
@@ -981,8 +1233,8 @@ const LoginView = ({ onLogin }) => {
         const res = await axios.post('http://127.0.0.1:5000/api/register', { username, password, full_name: fullName });
         if (res.data.status === 'success') {
           setSuccessMsg("Tạo tài khoản thành công! Vui lòng Đăng nhập.");
-          setIsLoginMode(true); // Tự chuyển về form đăng nhập
-          setPassword(''); // Xóa trắng mk cho an toàn
+          setIsLoginMode(true);
+          setPassword('');
         } else {
           setError(res.data.message);
         }
@@ -1021,7 +1273,7 @@ const LoginView = ({ onLogin }) => {
                 <label className="block text-xs font-bold text-gray-700 mb-2 uppercase tracking-wide">Họ và Tên</label>
                 <div className="relative">
                   <User className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400" size={18}/>
-                  <input type="text" value={fullName} onChange={e=>setFullName(e.target.value)} className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-[#eaff96] outline-none transition font-medium" placeholder="Nguyễn Văn A" />
+                  <input type="text" value={fullName} onChange={e=>setFullName(e.target.value)} className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-[#eaff96] outline-none transition font-medium" placeholder="Trần Huỳnh Trọng Đài" />
                 </div>
               </div>
             )}
@@ -1050,15 +1302,172 @@ const LoginView = ({ onLogin }) => {
             </button>
           </form>
 
-          {/* NÚT CHUYỂN ĐỔI FORM */}
           <div className="mt-6 text-center text-sm font-medium text-gray-500">
             {isLoginMode ? "Chưa có tài khoản? " : "Đã có tài khoản? "}
             <span onClick={() => {setIsLoginMode(!isLoginMode); setError(''); setSuccessMsg('');}} className="text-indigo-600 font-bold cursor-pointer hover:underline">
               {isLoginMode ? "Đăng ký ngay" : "Quay lại Đăng nhập"}
             </span>
           </div>
-
         </div>
+      </div>
+    </div>
+  )
+}
+
+// ==========================================
+// 5. MODULE: SERVICES (ĐÃ ĐỒNG BỘ STYLE DAI HOTEL)
+// ==========================================
+const ServicesModule = ({ bookings, fetchAllData }) => {
+  const activeBookings = bookings.filter(b => b.status === 'In house')
+  const [selectedOrder, setSelectedOrder] = useState(activeBookings.length > 0 ? activeBookings[0].order_id : null)
+  
+  const handleAddService = async (sname, price) => {
+    if (!selectedOrder) return alert("Select guest!")
+    try { 
+      await axios.post('http://127.0.0.1:5000/api/services/add', { order_id: selectedOrder, service_name: sname, price: price }); 
+      await fetchAllData(); 
+      alert("Charged successfully!") 
+    } catch (e) {}
+  }
+  
+  const activeGuest = activeBookings.find(b => b.order_id === selectedOrder)
+  
+  return (
+    <div className="animate-fade-in flex gap-8 h-[85vh]">
+      {/* Panel Trái: Danh sách Khách */}
+      <div className="w-1/3 bg-white rounded-3xl border border-gray-200 flex flex-col overflow-hidden shadow-sm">
+        <div className="p-6 border-b border-gray-100 bg-white">
+          <p className="text-xs text-gray-400 font-bold uppercase tracking-wider mb-1">Point of Sale</p>
+          <h3 className="font-black text-2xl text-gray-800">In-House Guests</h3>
+        </div>
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar bg-gray-50/50">
+          {activeBookings.map(b => (
+            <div key={b.order_id} onClick={() => setSelectedOrder(b.order_id)} className={`p-5 rounded-2xl cursor-pointer border-2 transition-all ${selectedOrder === b.order_id ? 'bg-white border-gray-900 shadow-md scale-[1.02]' : 'bg-white border-transparent hover:border-gray-200 hover:shadow-sm'}`}>
+              <div className="flex justify-between items-center mb-1">
+                <span className="font-black text-lg text-gray-800">{b.guest_name}</span>
+                <span className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase ${selectedOrder === b.order_id ? 'bg-[#eaff96] text-gray-900' : 'bg-gray-100 text-gray-500'}`}>Room {b.room_number}</span>
+              </div>
+              <p className="text-xs font-bold text-gray-400 flex items-center gap-1"><CalendarIcon size={12}/> {b.check_in} - {b.check_out}</p>
+            </div>
+          ))}
+          {activeBookings.length === 0 && <p className="text-center text-gray-400 font-bold mt-10">No active guests.</p>}
+        </div>
+      </div>
+      
+      {/* Panel Phải: Các Nút Tính Tiền */}
+      <div className="w-2/3 bg-white rounded-3xl border border-gray-200 p-10 shadow-sm flex flex-col">
+        {activeGuest ? (
+          <div className="space-y-8 flex-1">
+            <div className="border-b border-gray-100 pb-6">
+              <p className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-2">Add POS Charges For</p>
+              <h2 className="text-4xl font-black text-gray-900">{activeGuest.guest_name} <span className="text-gray-400 text-2xl">#{activeGuest.room_number}</span></h2>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-5">
+              {[{ name: 'Spa & Massage', price: 50, icon: Activity, color: 'text-pink-500', bg: 'bg-pink-50' }, 
+                { name: 'Laundry Service', price: 20, icon: ShoppingBag, color: 'text-blue-500', bg: 'bg-blue-50' }, 
+                { name: 'Airport Transfer', price: 100, icon: MapPin, color: 'text-purple-500', bg: 'bg-purple-50' }, 
+                { name: 'In-Room Dining', price: 30, icon: Coffee, color: 'text-orange-500', bg: 'bg-orange-50' }].map(s => (
+                <button key={s.name} onClick={() => handleAddService(s.name, s.price)} className="group border-2 border-gray-100 p-6 rounded-3xl flex items-center gap-6 text-left hover:border-gray-900 hover:shadow-lg transition-all bg-white">
+                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-110 ${s.bg} ${s.color}`}>
+                    <s.icon size={28} />
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-black text-gray-800 mb-1">{s.name}</h4>
+                    <p className="text-gray-900 font-black text-xl">${s.price.toFixed(2)}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center text-gray-400">
+            <div className="w-24 h-24 bg-gray-50 rounded-full flex items-center justify-center mb-4"><ConciergeBell size={40} className="text-gray-300"/></div>
+            <h3 className="text-2xl font-black text-gray-800 mb-2">No Guest Selected</h3>
+            <p className="font-medium">Please select an in-house guest from the left panel.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ==========================================
+// 7. MODULE: SETTINGS (CÀI ĐẶT HỆ THỐNG & ĐỔI MÀU)
+// ==========================================
+const SettingsView = ({ isDarkMode, setIsDarkMode, accentColor, setAccentColor, setAccentText }) => {
+  const [activeTab, setActiveTab] = useState('appearance');
+
+  // Danh sách các bảng màu để đổi
+  const colors = [
+    { hex: '#eaff96', text: '#111827', name: 'Lime' },
+    { hex: '#3b82f6', text: '#ffffff', name: 'Blue' },
+    { hex: '#a855f7', text: '#ffffff', name: 'Purple' },
+    { hex: '#f97316', text: '#ffffff', name: 'Orange' }
+  ];
+
+  return (
+    <div className="animate-fade-in flex gap-8 h-[85vh]">
+      <div className="w-1/4 bg-white rounded-3xl border border-gray-200 flex flex-col overflow-hidden shadow-sm">
+        <div className="p-6 border-b border-gray-100 bg-white">
+          <p className="text-xs text-gray-400 font-bold uppercase tracking-wider mb-1">Preferences</p>
+          <h3 className="font-black text-2xl text-gray-800">Settings</h3>
+        </div>
+        <div className="flex-1 p-4 space-y-2 bg-gray-50/50">
+          {[
+            { id: 'appearance', icon: Moon, label: 'Appearance', desc: 'Dark mode, theme' },
+            { id: 'general', icon: Globe, label: 'General', desc: 'Language, timezone' },
+            { id: 'security', icon: Shield, label: 'Security', desc: 'Password, 2FA' }
+          ].map(tab => (
+            <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`w-full flex items-center gap-4 p-4 rounded-2xl transition-all border-2 text-left ${activeTab === tab.id ? 'bg-white border-gray-900 shadow-md scale-[1.02]' : 'bg-transparent border-transparent hover:bg-white hover:border-gray-200 hover:shadow-sm'}`}>
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${activeTab === tab.id ? 'bg-gray-900 text-[#eaff96]' : 'bg-gray-100 text-gray-500'}`}><tab.icon size={20} /></div>
+              <div>
+                <h4 className={`font-black ${activeTab === tab.id ? 'text-gray-900' : 'text-gray-600'}`}>{tab.label}</h4>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">{tab.desc}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="w-3/4 bg-white rounded-3xl border border-gray-200 p-10 shadow-sm overflow-y-auto custom-scrollbar">
+        {activeTab === 'appearance' && (
+          <div className="space-y-8 animate-fade-in">
+            <div className="border-b border-gray-100 pb-6">
+              <h2 className="text-3xl font-black text-gray-900">Appearance</h2>
+              <p className="text-gray-500 font-medium mt-2">Tùy chỉnh giao diện làm việc của hệ thống PMS.</p>
+            </div>
+            
+            <div>
+              <h3 className="text-lg font-black text-gray-800 mb-4">Theme Mode</h3>
+              <div className="grid grid-cols-2 gap-6">
+                <button onClick={() => setIsDarkMode(false)} className={`p-6 rounded-3xl border-2 flex flex-col items-center gap-4 transition-all ${!isDarkMode ? 'border-gray-900 bg-gray-50 shadow-lg scale-[1.02]' : 'border-gray-200 hover:border-gray-400'}`}>
+                  <div className="w-20 h-20 bg-white rounded-full border border-gray-200 flex items-center justify-center shadow-sm"><Sun size={32} className="text-yellow-500"/></div>
+                  <h4 className="font-black text-lg text-gray-800">Light Mode</h4>
+                </button>
+                <button onClick={() => setIsDarkMode(true)} className={`p-6 rounded-3xl border-2 flex flex-col items-center gap-4 transition-all ${isDarkMode ? 'border-[#eaff96] bg-gray-900 shadow-lg scale-[1.02]' : 'border-gray-200 hover:border-gray-900 bg-gray-900 hover:shadow-xl'}`}>
+                  <div className="w-20 h-20 bg-gray-800 rounded-full border border-gray-700 flex items-center justify-center shadow-inner"><Moon size={32} className="text-[#eaff96]"/></div>
+                  <h4 className={`font-black text-lg ${isDarkMode ? 'text-[#eaff96]' : 'text-white'}`}>Dark Mode</h4>
+                </button>
+              </div>
+            </div>
+
+            {/* BẢNG ĐỔI MÀU ACCENT ĐỘNG */}
+            <div>
+              <h3 className="text-lg font-black text-gray-800 mb-4">Accent Color</h3>
+              <div className="flex gap-4">
+                {colors.map(c => (
+                  <button 
+                    key={c.hex} 
+                    onClick={() => { setAccentColor(c.hex); setAccentText(c.text); }}
+                    className={`w-14 h-14 rounded-full border-4 shadow-md transition-all duration-300 ${accentColor === c.hex ? 'border-gray-900 ring-4 ring-gray-200 scale-110' : 'border-transparent hover:scale-110 opacity-80 hover:opacity-100'}`}
+                    style={{ backgroundColor: c.hex }}
+                  ></button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -1072,6 +1481,9 @@ function App() {
   // Thêm biến kiểm soát quyền đăng nhập
 // STATE BẢO MẬT & ĐĂNG NHẬP
   const [currentUser, setCurrentUser] = useState(null)
+  const [isDarkMode, setIsDarkMode] = useState(false)
+  const [accentColor, setAccentColor] = useState('#eaff96')
+  const [accentText, setAccentText] = useState('#111827')
   const [roomsData, setRoomsData] = useState([])
   const [dbRoomConfigs, setDbRoomConfigs] = useState({})
   const [bookingsData, setBookingsData] = useState([])
@@ -1128,13 +1540,14 @@ function App() {
     })) 
   }
 
-  const menuItems = [
-    { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-    { id: 'reservation', icon: CalendarCheck, label: 'Reservation' },
-    { id: 'services', icon: ConciergeBell, label: 'Guest Services' },
-    { id: 'rooms', icon: Bed, label: 'Rooms Management' }, 
-    { id: 'reviews', icon: Star, label: 'Reviews' },
-  ]
+const menuItems = [
+  { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { id: 'reservation', icon: CalendarCheck, label: 'Reservation' },
+  { id: 'services', icon: ConciergeBell, label: 'Guest Services' },
+  { id: 'rooms', icon: Bed, label: 'Rooms Management' }, 
+  { id: 'reviews', icon: Star, label: 'Reviews' },
+  { id: 'settings', icon: SettingsIcon, label: 'Settings' } // <-- Phải khớp với tên đã import ở trên
+]
 
 // TÌM VÀ THAY THẾ BIẾN AVAILABLEROOMSFORBOOKING TRONG COMPONENT APP CHÍNH
   const availableRoomsForBooking = roomsData.map(room => {
@@ -1154,12 +1567,15 @@ function App() {
     <div className="flex h-screen bg-[#fafafa] text-gray-800 font-sans overflow-hidden">
       <aside className="w-64 bg-white border-r border-gray-100 flex flex-col z-20 shadow-[4px_0_24px_rgba(0,0,0,0.02)]">
         <div className="h-20 flex items-center px-8"><div className="flex items-center gap-3 font-black text-xl tracking-wide text-gray-800"><span className="w-8 h-8 rounded-lg bg-[#eaff96] flex items-center justify-center"><Bed size={18} className="text-gray-900" /></span>Dai Hotel</div></div>
-        <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto custom-scrollbar">
-          {menuItems.map((item) => (
-            <button key={item.id} onClick={() => setActiveTab(item.id)} className={`w-full flex items-center justify-between px-4 py-3 rounded-xl transition-all duration-200 ${activeTab === item.id ? `${themeColor} ${activeText} shadow-sm` : inactiveText}`}>
-              <div className="flex items-center gap-3"><item.icon size={18} strokeWidth={activeTab === item.id ? 2.5 : 2} /><span className="text-sm">{item.label}</span></div>
-            </button>
-          ))}
+<nav className="flex-1 px-5 py-6 space-y-2 overflow-y-auto custom-scrollbar">
+          {menuItems.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button key={item.id} onClick={() => setActiveTab(item.id)} className={`w-full flex items-center px-4 py-3.5 rounded-xl transition-all duration-200 ${isActive ? 'bg-gray-900 text-[#eaff96] shadow-md scale-[1.02]' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'}`}>
+                <div className="flex items-center gap-3"><item.icon size={20} strokeWidth={isActive ? 2.5 : 2} /><span className={`text-sm ${isActive ? 'font-black' : 'font-bold'}`}>{item.label}</span></div>
+              </button>
+            )
+          })}
         </nav>
       </aside>
 
@@ -1192,12 +1608,59 @@ function App() {
             </button>
           </div>
         </header>
-        <main className="flex-1 p-8 overflow-y-auto">
+<main className="flex-1 p-8 overflow-y-auto relative z-0">
+          {/* CỖ MÁY CSS MA THUẬT NÂNG CẤP */}
+          {/* CỖ MÁY CSS MA THUẬT NÂNG CẤP */}
+          <style>{`
+            /* 1. DARK MODE CHUNG (Chạy trước) */
+            ${isDarkMode ? `
+              .bg-white { background-color: #111827 !important; border-color: #1f2937 !important; }
+              .bg-\\[\\#fafafa\\] { background-color: #030712 !important; }
+              .bg-gray-50, .bg-gray-50\\/50, .bg-gray-50\\/80, .bg-gray-50\\/30 { background-color: #1f2937 !important; }
+              .bg-gray-100, .bg-gray-100\\/50, .bg-gray-100\\/80 { background-color: #374151 !important; border-color: #374151 !important;}
+              .bg-gray-900 { background-color: #000000 !important; }
+              .text-gray-900, .text-gray-800 { color: #f9fafb !important; }
+              .text-gray-700, .text-gray-600 { color: #d1d5db !important; }
+              .text-gray-500, .text-gray-400 { color: #9ca3af !important; }
+              .border-gray-100, .border-gray-200 { border-color: #374151 !important; }
+              
+              /* FIX LỖI TÀNG HÌNH CHỮ Ở CÁC THẺ SMART IOT VÀ ALERTS */
+              .from-orange-50, .from-blue-50, .from-green-50, .from-purple-50 {
+                background-image: none !important; /* Tắt dải lụa sáng */
+                background-color: #1f2937 !important; /* Đổi thành nền xám đậm */
+              }
+              .border-orange-100, .border-blue-100, .border-green-100, .border-purple-100, .border-red-100 {
+                border-color: #374151 !important;
+              }
+              .bg-red-50\\/50, .bg-red-100\\/50 { background-color: #1f2937 !important; }
+              .text-red-800 { color: #fca5a5 !important; }
+              .divide-red-100\\/50 > :not([hidden]) ~ :not([hidden]) { border-color: #374151 !important; }
+            ` : ''}
+
+            /* 2. ĐỔI MÀU ACCENT (Chạy sau cùng để ghi đè Dark Mode, bảo vệ màu chữ) */
+            :root {
+              --accent: ${accentColor};
+              --accent-text: ${accentText};
+            }
+            .bg-\\[\\#eaff96\\] { background-color: var(--accent) !important; }
+            .text-\\[\\#eaff96\\] { color: var(--accent) !important; }
+            .border-\\[\\#eaff96\\], .border-\\[\\#d4eb71\\] { border-color: var(--accent) !important; }
+            .focus\\:ring-\\[\\#eaff96\\]:focus { --tw-ring-color: var(--accent) !important; }
+
+            /* Lá chắn thép: Ép chữ bên trong khối màu tuân theo --accent-text */
+            .bg-\\[\\#eaff96\\], .bg-\\[\\#eaff96\\] *, .bg-\\[\\#eaff96\\] p, .bg-\\[\\#eaff96\\] span, .bg-\\[\\#eaff96\\] svg {
+              color: var(--accent-text) !important;
+            }
+          `}</style>
+
           {activeTab === 'dashboard' && <DashboardView onNewBooking={() => setActiveTab('reservation')} roomsData={roomsData} bookingsData={bookingsData} customConfigs={dbRoomConfigs} />}
           {activeTab === 'reservation' && <ReservationModule bookings={bookingsData} availableRooms={availableRoomsForBooking} fetchAllData={fetchAllData} />}
           {activeTab === 'services' && <ServicesModule bookings={bookingsData} fetchAllData={fetchAllData} />}
           {activeTab === 'reviews' && <ReviewsView />}
           {activeTab === 'rooms' && <RoomsMergedIoTView rooms={roomsData} bookings={bookingsData} sendCommand={sendDeviceCommand} customConfigs={dbRoomConfigs} updateCustomConfig={handleUpdateConfig} />}
+          
+          {/* TRUYỀN DỮ LIỆU ĐỔI MÀU VÀO SETTINGS */}
+          {activeTab === 'settings' && <SettingsView isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} accentColor={accentColor} setAccentColor={setAccentColor} setAccentText={setAccentText} />}
         </main>
       </div>
     </div>

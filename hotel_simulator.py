@@ -33,7 +33,7 @@ try:
                 # ÉP TỐC ĐỘ: Nghỉ siêu ngắn chỉ 0.005 giây để bắn vèo vèo
                 time.sleep(0.005) 
                 
-        print("--- Đã cập nhật xong 200 phòng. Quét vòng mới ngay lập tức! ---")
+        print("--- Đã cập nhật xong 200 phòng. Quét vòng mới ngay lập tức! ---  ")
         # Nghỉ giữa các vòng chỉ 1 giây thay vì 3 giây
         time.sleep(1) 
 except KeyboardInterrupt:
