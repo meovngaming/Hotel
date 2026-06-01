@@ -1,0 +1,13 @@
+# Frontend (React)
+node_modules/
+dist/
+.env
+
+# Backend (Flask / Python)
+__pycache__/
+*.pyc
+.venv/
+env/
+
+# Database cục bộ (Tránh đè dữ liệu khi chạy máy khác)
+hotel_data.db
