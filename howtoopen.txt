@@ -7,5 +7,13 @@ py hotel-simulator.py
 cd roomify-web
 npm run dev
 
+Push code:
+git add .
+git commit -m "Hoàn thành chức năng in hóa đơn Bill và Đăng nhập"
+git push
+
+Pull code:
+git pull
+
 https://dribbble.com/shots/25375596-Showcase-Hotel-Management-SaaS-UI
 https://dribbble.com/shots/22730757-Nginap-Hotel-Management-Admin-Dashboard
